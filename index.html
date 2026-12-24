@@ -5,61 +5,94 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SEVEN NIGHTS — پناهگاه سه‌بعدی</title>
   <link rel="stylesheet" href="styles.css" />
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script
+    src="https://unpkg.com/three@0.152.2/build/three.min.js"
+    onerror="if(!window.__threeFallbackLoaded){window.__threeFallbackLoaded=true;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js';document.head.appendChild(s);}"
+  ></script>
 </head>
 <body>
   <!-- صفحه ورود و انتخاب شب -->
-  <section id="start-screen" class="overlay active">
-    <div class="card start-card">
-      <div class="badge">SURVIVAL HORROR 3D</div>
+  <section id="start-overlay" class="overlay">
+    <div class="card">
+      <div class="badge">SURVIVAL HORROR • 3D &amp; CO-OP</div>
       <h1>SEVEN NIGHTS</h1>
       <p class="subtitle">
-        هفت شب در پناهگاه زیرزمینی. برق را مدیریت کنید، ورودی‌ها را کنترل کنید و تا ساعت ۰۶:۰۰ صبح زنده بمانید.
+        در پناهگاه زیرزمینی زنده بمانید، انرژی ژنراتور را مدیریت کنید، ورودی‌ها را کنترل کنید و مأموریت هر شب را پیش از تمام شدن زمان به پایان برسانید.
       </p>
 
       <div class="form-grid">
         <div class="field">
-          <label for="player-name">نام شما یا تیم</label>
-          <input id="player-name" type="text" maxlength="24" placeholder="مثلاً: نگهبان ۱" />
+          <label for="night-select">انتخاب شب</label>
+          <select id="night-select">
+            <option value="1">شب ۱ — بیداری سیستم‌ها</option>
+            <option value="2">شب ۲ — صدای راهروها</option>
+            <option value="3">شب ۳ — نوسان مدار</option>
+            <option value="4">شب ۴ — دریچه‌های تاریک</option>
+            <option value="5">شب ۵ — فشار شدید</option>
+            <option value="6">شب ۶ — آستانه سقوط</option>
+            <option value="7">شب ۷ — شب نهایی</option>
+          </select>
         </div>
 
         <div class="field">
-          <label for="night-select">انتخاب شب (۱ تا ۷)</label>
-          <select id="night-select"></select>
+          <label for="mode-select">حالت بازی</label>
+          <select id="mode-select">
+            <option value="solo">تک‌نفره (Solo)</option>
+            <option value="coop">همکاری دو تب / دو نفره (Co-Op)</option>
+          </select>
         </div>
       </div>
 
       <div class="records-box">
         <div class="records-header">
-          <span>رکوردها و شب‌های تکمیل‌شده</span>
-          <button id="reset-progress-btn" type="button" class="btn-ghost small">ریست رکورد</button>
+          <span>پیشرفت شب‌ها</span>
+          <button id="reset-progress-btn" class="btn-ghost small" type="button">
+            ریست رکوردها
+          </button>
         </div>
         <div id="night-badges" class="night-badges"></div>
       </div>
 
       <div class="actions">
-        <button id="start-btn" type="button" class="btn-primary">ورود به پناهگاه</button>
-        <button id="how-to-play-btn" type="button" class="btn-secondary">راهنمای سریع</button>
+        <button id="start-game-btn" class="btn-primary" type="button">
+          شروع شب
+        </button>
+        <button id="open-help-btn" class="btn-secondary" type="button">
+          راهنمای بقا
+        </button>
       </div>
 
       <div id="help-box" class="help-box hidden">
         <ul>
-          <li><strong>مدیریت برق:</strong> باز بودن درها و روشن بودن چراغ اضطراری و دوربین‌ها مصرف برق را بالا می‌برد.</li>
-          <li><strong>چند زاویه دید:</strong> با دکمه‌های دوربین یا کلیدهای <code>1</code> تا <code>4</code> زاویه دید را عوض کنید.</li>
-          <li><strong>دکمه‌های سریع:</strong> <code>Q</code> در چپ، <code>E</code> در راست، <code>F</code> چراغ اضطراری، <code>R</code> پالس شارژ ژنراتور.</li>
-          <li><strong>همگام‌سازی تب‌ها:</strong> اگر لینک را در چند تب باز کنید، وضعیت پناهگاه بین آن‌ها همگام می‌شود.</li>
+          <li>بستن درها، روشن نگه داشتن نور و استفاده از دوربین یا آژیر، مصرف انرژی را افزایش می‌دهد.</li>
+          <li>با گزینه «شارژ ژنراتور» می‌توانید در ازای ریسک یا زمان، انرژی را بالا ببرید.</li>
+          <li>مراحل مأموریت هر شب را برای امتیاز بیشتر و پایداری پناهگاه تکمیل کنید.</li>
+          <li>در حالت همکاری، باز کردن لینک در دو تب وضعیت را همگام‌سازی می‌کند.</li>
         </ul>
       </div>
     </div>
   </section>
 
-  <!-- صفحه اصلی بازی -->
-  <main id="game-ui" class="game-shell hidden">
+  <!-- محیط اصلی بازی -->
+  <main id="game-shell" class="game-shell hidden">
     <header class="hud-top">
       <div class="hud-group">
-        <span class="pill danger-pill" id="hud-night">شب ۱ / ۷</span>
-        <span class="pill time-pill" id="hud-time">۱۲:۰۰ AM</span>
-        <span class="pill player-pill" id="hud-player">نگهبان</span>
+        <button id="exit-to-menu-btn" class="btn-ghost" type="button">
+          خروج به منو
+        </button>
+        <button id="toggle-audio-btn" class="btn-secondary" type="button">
+          صدا: روشن
+        </button>
+        <button id="cycle-view-btn" class="btn-secondary" type="button">
+          زاویه دید: اتاق
+        </button>
+      </div>
+
+      <div class="hud-group">
+        <span class="pill time-pill">شب: <strong id="hud-night">1 / 7</strong></span>
+        <span class="pill time-pill">زمان: <strong id="hud-time">90s</strong></span>
+        <span class="pill danger-pill">تیم: <strong id="hud-mode">تک‌نفره</strong></span>
+        <span class="pill score-pill">امتیاز: <strong id="hud-score">0</strong></span>
       </div>
 
       <div class="hud-group power-wrap">
@@ -70,93 +103,125 @@
         <div class="power-bar">
           <div id="hud-power-fill" class="power-fill"></div>
         </div>
-        <span class="usage-tag" id="hud-usage">مصرف: ۱x</span>
-      </div>
-
-      <div class="hud-group">
-        <span class="pill score-pill" id="hud-score">امتیاز: ۰</span>
-        <button id="mute-btn" type="button" class="btn-ghost small">صدا: روشن</button>
-        <button id="menu-btn" type="button" class="btn-ghost small">منو</button>
+        <span id="hud-usage-tag" class="usage-tag">مصرف: عادی</span>
       </div>
     </header>
 
     <div class="workspace">
-      <!-- بوم سه‌بعدی -->
       <div class="viewport-wrap">
         <canvas id="scene-canvas"></canvas>
-        <div id="alert-banner" class="alert-banner hidden">هشدار: حرکت مشکوک در نزدیکی ورودی!</div>
 
-        <!-- کنترل‌های دوربین و پناهگاه روی صحنه -->
+        <div id="alert-banner" class="alert-banner hidden">
+          هشدار! تهدید در نزدیکی پناهگاه
+        </div>
+
         <div class="controls-bar">
           <div class="cam-buttons">
-            <button type="button" class="btn-cam active" data-cam="center">اتاق فرمان (1)</button>
-            <button type="button" class="btn-cam" data-cam="left">راهرو چپ (2)</button>
-            <button type="button" class="btn-cam" data-cam="right">راهرو راست (3)</button>
-            <button type="button" class="btn-cam" data-cam="vent">دریچه تهویه (4)</button>
+            <button class="btn-cam active" data-view="center" type="button">نمای اتاق</button>
+            <button class="btn-cam" data-view="left" type="button">دوربین چپ</button>
+            <button class="btn-cam" data-view="right" type="button">دوربین راست</button>
+            <button class="btn-cam" data-view="vent" type="button">دریچه تهویه</button>
           </div>
 
           <div class="defense-buttons">
-            <button id="toggle-left-door" type="button" class="btn-def">در چپ [Q]</button>
-            <button id="toggle-right-door" type="button" class="btn-def">در راست [E]</button>
-            <button id="toggle-light" type="button" class="btn-def">چراغ اضطراری [F]</button>
-            <button id="boost-gen" type="button" class="btn-def accent">شارژ اضطراری [R]</button>
+            <button id="btn-left-door" class="btn-def" type="button">در چپ: باز</button>
+            <button id="btn-right-door" class="btn-def" type="button">در راست: باز</button>
+            <button id="btn-light" class="btn-def light-on" type="button">نور اضطراری: روشن</button>
+            <button id="btn-siren" class="btn-def accent" type="button">آژیر بازدارنده</button>
+            <button id="btn-charge" class="btn-def accent" type="button">شارژ ژنراتور</button>
           </div>
         </div>
       </div>
 
-      <!-- پنل کناری وضعیت و رویدادها -->
       <aside class="side-panel">
-        <section class="panel-block">
+        <div class="panel-block">
+          <h3>مأموریت امشب</h3>
+          <div id="mission-title" style="font-weight:700;margin-bottom:6px;">
+            پایدارسازی مدار اضطراری
+          </div>
+          <p id="mission-desc" style="font-size:12px;color:var(--muted);margin-bottom:10px;">
+            مراحل را تکمیل کنید تا امتیاز بقا افزایش یابد.
+          </p>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:12px;">
+            <span>پیشرفت مأموریت</span>
+            <strong id="mission-progress">0 / 3</strong>
+          </div>
+          <button id="btn-mission-step" class="btn-primary" style="width:100%;" type="button">
+            انجام مرحله مأموریت
+          </button>
+        </div>
+
+        <div class="panel-block">
           <h3>وضعیت تهدیدها</h3>
           <div id="threat-list" class="threat-list"></div>
-        </section>
+        </div>
 
-        <section class="panel-block">
-          <h3>دستاوردهای این شب</h3>
+        <div class="panel-block">
+          <h3>دستاوردها</h3>
           <div id="achievement-list" class="achievement-list"></div>
-        </section>
+        </div>
 
-        <section class="panel-block log-block">
-          <h3>گزارش زنده پناهگاه</h3>
+        <div class="panel-block">
+          <h3>گزارش رویدادها</h3>
           <ul id="event-log" class="event-log"></ul>
-        </section>
+        </div>
       </aside>
     </div>
   </main>
 
   <!-- صفحه پایان شب / شکست -->
-  <section id="end-screen" class="overlay hidden">
-    <div class="card end-card">
-      <div id="end-badge" class="badge">RESULT</div>
+  <section id="end-overlay" class="overlay hidden">
+    <div class="card">
+      <div id="end-badge" class="badge">NIGHT RESULT</div>
       <h2 id="end-title">پایان شب</h2>
-      <p id="end-reason" class="subtitle"></p>
+      <p id="end-subtitle" class="subtitle"></p>
 
       <div class="stats-grid">
         <div class="stat-item">
           <span>امتیاز نهایی</span>
-          <strong id="end-score">۰</strong>
+          <strong id="end-score">0</strong>
         </div>
         <div class="stat-item">
           <span>انرژی باقی‌مانده</span>
-          <strong id="end-power">۰%</strong>
+          <strong id="end-power">0%</strong>
         </div>
         <div class="stat-item">
-          <span>شب فعلی</span>
-          <strong id="end-night">۱</strong>
+          <span>مأموریت</span>
+          <strong id="end-mission">0 / 3</strong>
         </div>
       </div>
 
       <div class="actions">
-        <button id="next-night-btn" type="button" class="btn-primary">شب بعدی</button>
-        <button id="retry-btn" type="button" class="btn-secondary">تلاش دوباره</button>
-        <button id="back-menu-btn" type="button" class="btn-ghost">بازگشت به منو</button>
+        <button id="retry-btn" class="btn-primary" type="button">تلاش مجدد</button>
+        <button id="next-night-btn" class="btn-secondary" type="button">شب بعدی</button>
+        <button id="end-menu-btn" class="btn-ghost" type="button">بازگشت به منو</button>
       </div>
     </div>
   </section>
 
+  <script>
+    window.__gameCanvas = document.getElementById("scene-canvas");
+    window.init3D = function init3D() {
+      const canvas = document.getElementById("scene-canvas");
+      window.__gameCanvas = canvas;
+
+      if (window.ShelterScene) {
+        if (!window.__shelterSceneInstance) {
+          window.__shelterSceneInstance = new window.ShelterScene(canvas);
+        } else if (typeof window.__shelterSceneInstance.resize === "function") {
+          window.__shelterSceneInstance.resize();
+        }
+      }
+
+      if (window.THREE && typeof window.__initThreeShelter === "function") {
+        try {
+          window.__initThreeShelter(canvas);
+        } catch (err) {
+          console.warn("Three.js fallback active:", err);
+        }
+      }
+    };
+  </script>
+
   <script src="audio.js"></script>
-  <script src="scene3d.js"></script>
-  <script src="engine.js"></script>
-  <script src="ui.js"></script>
-</body>
-</html>
+  <script src="scene3d.js"></
