@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SEVEN NIGHTS — پناهگاه سه‌بعدی</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <!-- صفحه ورود و انتخاب شب -->
+  <section id="start-screen" class="overlay active">
+    <div class="card start-card">
+      <div class="badge">SURVIVAL HORROR 3D</div>
+      <h1>SEVEN NIGHTS</h1>
+      <p class="subtitle">
+        هفت شب در پناهگاه زیرزمینی. برق را مدیریت کنید، ورودی‌ها را کنترل کنید و تا ساعت ۰۶:۰۰ صبح زنده بمانید.
+      </p>
+
+      <div class="form-grid">
+        <div class="field">
+          <label for="player-name">نام شما یا تیم</label>
+          <input id="player-name" type="text" maxlength="24" placeholder="مثلاً: نگهبان ۱" />
+        </div>
+
+        <div class="field">
+          <label for="night-select">انتخاب شب (۱ تا ۷)</label>
+          <select id="night-select"></select>
+        </div>
+      </div>
+
+      <div class="records-box">
+        <div class="records-header">
+          <span>رکوردها و شب‌های تکمیل‌شده</span>
+          <button id="reset-progress-btn" type="button" class="btn-ghost small">ریست رکورد</button>
+        </div>
+        <div id="night-badges" class="night-badges"></div>
+      </div>
+
+      <div class="actions">
+        <button id="start-btn" type="button" class="btn-primary">ورود به پناهگاه</button>
+        <button id="how-to-play-btn" type="button" class="btn-secondary">راهنمای سریع</button>
+      </div>
+
+      <div id="help-box" class="help-box hidden">
+        <ul>
+          <li><strong>مدیریت برق:</strong> باز بودن درها و روشن بودن چراغ اضطراری و دوربین‌ها مصرف برق را بالا می‌برد.</li>
+          <li><strong>چند زاویه دید:</strong> با دکمه‌های دوربین یا کلیدهای <code>1</code> تا <code>4</code> زاویه دید را عوض کنید.</li>
+          <li><strong>دکمه‌های سریع:</strong> <code>Q</code> در چپ، <code>E</code> در راست، <code>F</code> چراغ اضطراری، <code>R</code> پالس شارژ ژنراتور.</li>
+          <li><strong>همگام‌سازی تب‌ها:</strong> اگر لینک را در چند تب باز کنید، وضعیت پناهگاه بین آن‌ها همگام می‌شود.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- صفحه اصلی بازی -->
+  <main id="game-ui" class="game-shell hidden">
+    <header class="hud-top">
+      <div class="hud-group">
+        <span class="pill danger-pill" id="hud-night">شب ۱ / ۷</span>
+        <span class="pill time-pill" id="hud-time">۱۲:۰۰ AM</span>
+        <span class="pill player-pill" id="hud-player">نگهبان</span>
+      </div>
+
+      <div class="hud-group power-wrap">
+        <div class="power-meta">
+          <span>انرژی ژنراتور</span>
+          <strong id="hud-power-text">100%</strong>
+        </div>
+        <div class="power-bar">
+          <div id="hud-power-fill" class="power-fill"></div>
+        </div>
+        <span class="usage-tag" id="hud-usage">مصرف: ۱x</span>
+      </div>
+
+      <div class="hud-group">
+        <span class="pill score-pill" id="hud-score">امتیاز: ۰</span>
+        <button id="mute-btn" type="button" class="btn-ghost small">صدا: روشن</button>
+        <button id="menu-btn" type="button" class="btn-ghost small">منو</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- بوم سه‌بعدی -->
+      <div class="viewport-wrap">
+        <canvas id="scene-canvas"></canvas>
+        <div id="alert-banner" class="alert-banner hidden">هشدار: حرکت مشکوک در نزدیکی ورودی!</div>
+
+        <!-- کنترل‌های دوربین و پناهگاه روی صحنه -->
+        <div class="controls-bar">
+          <div class="cam-buttons">
+            <button type="button" class="btn-cam active" data-cam="center">اتاق فرمان (1)</button>
+            <button type="button" class="btn-cam" data-cam="left">راهرو چپ (2)</button>
+            <button type="button" class="btn-cam" data-cam="right">راهرو راست (3)</button>
+            <button type="button" class="btn-cam" data-cam="vent">دریچه تهویه (4)</button>
+          </div>
+
+          <div class="defense-buttons">
+            <button id="toggle-left-door" type="button" class="btn-def">در چپ [Q]</button>
+            <button id="toggle-right-door" type="button" class="btn-def">در راست [E]</button>
+            <button id="toggle-light" type="button" class="btn-def">چراغ اضطراری [F]</button>
+            <button id="boost-gen" type="button" class="btn-def accent">شارژ اضطراری [R]</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- پنل کناری وضعیت و رویدادها -->
+      <aside class="side-panel">
+        <section class="panel-block">
+          <h3>وضعیت تهدیدها</h3>
+          <div id="threat-list" class="threat-list"></div>
+        </section>
+
+        <section class="panel-block">
+          <h3>دستاوردهای این شب</h3>
+          <div id="achievement-list" class="achievement-list"></div>
+        </section>
+
+        <section class="panel-block log-block">
+          <h3>گزارش زنده پناهگاه</h3>
+          <ul id="event-log" class="event-log"></ul>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <!-- صفحه پایان شب / شکست -->
+  <section id="end-screen" class="overlay hidden">
+    <div class="card end-card">
+      <div id="end-badge" class="badge">RESULT</div>
+      <h2 id="end-title">پایان شب</h2>
+      <p id="end-reason" class="subtitle"></p>
+
+      <div class="stats-grid">
+        <div class="stat-item">
+          <span>امتیاز نهایی</span>
+          <strong id="end-score">۰</strong>
+        </div>
+        <div class="stat-item">
+          <span>انرژی باقی‌مانده</span>
+          <strong id="end-power">۰%</strong>
+        </div>
+        <div class="stat-item">
+          <span>شب فعلی</span>
+          <strong id="end-night">۱</strong>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="next-night-btn" type="button" class="btn-primary">شب بعدی</button>
+        <button id="retry-btn" type="button" class="btn-secondary">تلاش دوباره</button>
+        <button id="back-menu-btn" type="button" class="btn-ghost">بازگشت به منو</button>
+      </div>
+    </div>
+  </section>
+
+  <script src="audio.js"></script>
+  <script src="scene3d.js"></script>
+  <script src="engine.js"></script>
+  <script src="ui.js"></script>
+</body>
+</html>
