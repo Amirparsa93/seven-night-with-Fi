@@ -1,193 +1,204 @@
 (() => {
+  function findTargetCanvas() {
+    if (window.__gameCanvas && window.__gameCanvas.getContext) {
+      return window.__gameCanvas;
+    }
+    const byId = document.getElementById("scene-canvas");
+    if (byId && byId.getContext) return byId;
+
+    const canvases = Array.from(document.querySelectorAll("canvas"));
+    if (!canvases.length) return null;
+
+    canvases.sort(
+      (a, b) =>
+        b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight
+    );
+    return canvases[0];
+  }
+
   class ShelterScene {
     constructor(canvas) {
-      this.canvas = canvas;
-      this.scene = new THREE.Scene();
-      this.scene.background = new THREE.Color(0x05070b);
-      this.scene.fog = new THREE.FogExp2(0x05070b, 0.055);
-
-      this.camera = new THREE.PerspectiveCamera(
-        62,
-        Math.max(1, canvas.clientWidth) / Math.max(1, canvas.clientHeight),
-        0.1,
-        100
-      );
-
-      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-
-      this.cameraPresets = {
-        center: { pos: [0, 2.2, 6.2], look: [0, 1.6, -2] },
-        left: { pos: [-3.6, 2.1, 2.2], look: [-7.5, 1.5, -2.5] },
-        right: { pos: [3.6, 2.1, 2.2], look: [7.5, 1.5, -2.5] },
-        vent: { pos: [0, 3.5, 1.5], look: [0, 3.7, -4.5] }
+      this.canvas = canvas || findTargetCanvas();
+      this.state = {
+        power: 100,
+        leftDoorClosed: false,
+        rightDoorClosed: false,
+        emergencyLight: true,
+        cameraView: "center",
+        threats: []
       };
-      this.targetCam = { ...this.cameraPresets.center };
-      this.currentLook = new THREE.Vector3(0, 1.6, -2);
+      this.lastTick = performance.now();
+      this.pulse = 0;
 
-      this.buildWorld();
-      this.bindResize();
-      this.resize();
-      this.animate();
-    }
-
-    buildWorld() {
-      // نور محیطی و جهت‌دار
-      this.ambientLight = new THREE.AmbientLight(0x273449, 1.1);
-      this.scene.add(this.ambientLight);
-
-      this.emergencyLight = new THREE.PointLight(0xffb703, 0.4, 18);
-      this.emergencyLight.position.set(0, 4.3, 1.5);
-      this.scene.add(this.emergencyLight);
-
-      this.alertLight = new THREE.PointLight(0xef4444, 0, 14);
-      this.alertLight.position.set(0, 3.2, -2);
-      this.scene.add(this.alertLight);
-
-      // کف و سقف اتاق فرمان
-      const floorGeo = new THREE.BoxGeometry(12, 0.4, 14);
-      const floorMat = new THREE.MeshStandardMaterial({ color: 0x111722, roughness: 0.8 });
-      const floor = new THREE.Mesh(floorGeo, floorMat);
-      floor.position.set(0, -0.2, 0);
-      this.scene.add(floor);
-
-      const ceiling = new THREE.Mesh(floorGeo, floorMat);
-      ceiling.position.set(0, 4.8, 0);
-      this.scene.add(ceiling);
-
-      // دیوار پشتی و کنسول فرمان
-      const wallMat = new THREE.MeshStandardMaterial({ color: 0x172030, roughness: 0.75 });
-      const backWall = new THREE.Mesh(new THREE.BoxGeometry(12, 5, 0.4), wallMat);
-      backWall.position.set(0, 2.3, -6.5);
-      this.scene.add(backWall);
-
-      const desk = new THREE.Mesh(
-        new THREE.BoxGeometry(4.6, 0.9, 1.4),
-        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.3, roughness: 0.5 })
-      );
-      desk.position.set(0, 0.45, 2.8);
-      this.scene.add(desk);
-
-      // درهای چپ و راست
-      const doorGeo = new THREE.BoxGeometry(0.35, 3.6, 2.8);
-      const doorMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 });
-
-      this.leftDoor = new THREE.Mesh(doorGeo, doorMat);
-      this.leftDoor.position.set(-5.7, 1.8, -1.5);
-      this.scene.add(this.leftDoor);
-
-      this.rightDoor = new THREE.Mesh(doorGeo, doorMat);
-      this.rightDoor.position.set(5.7, 1.8, -1.5);
-      this.scene.add(this.rightDoor);
-
-      // نشانگرهای سه‌بعدی تهدیدها در راهروها
-      const stalkerGeo = new THREE.OctahedronGeometry(0.65, 1);
-      const stalkerMat = new THREE.MeshStandardMaterial({
-        color: 0xf43f5e,
-        emissive: 0x881337,
-        roughness: 0.35
-      });
-      this.stalkerMesh = new THREE.Mesh(stalkerGeo, stalkerMat);
-      this.stalkerMesh.position.set(-4.5, 1.5, -2.5);
-      this.scene.add(this.stalkerMesh);
-
-      const phantomGeo = new THREE.ConeGeometry(0.6, 1.4, 6);
-      const phantomMat = new THREE.MeshStandardMaterial({
-        color: 0x38bdf8,
-        emissive: 0x0369a1,
-        roughness: 0.35
-      });
-      this.phantomMesh = new THREE.Mesh(phantomGeo, phantomMat);
-      this.phantomMesh.position.set(4.5, 1.6, -2.5);
-      this.scene.add(this.phantomMesh);
-
-      const ventGeo = new THREE.DodecahedronGeometry(0.55, 0);
-      const ventMat = new THREE.MeshStandardMaterial({
-        color: 0xf59e0b,
-        emissive: 0x92400e,
-        roughness: 0.4
-      });
-      this.ventMesh = new THREE.Mesh(ventGeo, ventMat);
-      this.ventMesh.position.set(0, 3.7, -4.5);
-      this.scene.add(this.ventMesh);
-    }
-
-    setCameraView(viewName) {
-      const preset = this.cameraPresets[viewName] || this.cameraPresets.center;
-      this.targetCam = preset;
-    }
-
-    syncState(state) {
-      // ارتفاع درها (بسته = پایین، باز = بالا)
-      const leftTargetY = state.leftDoorClosed ? 1.8 : 4.2;
-      const rightTargetY = state.rightDoorClosed ? 1.8 : 4.2;
-      this.leftDoor.position.y += (leftTargetY - this.leftDoor.position.y) * 0.2;
-      this.rightDoor.position.y += (rightTargetY - this.rightDoor.position.y) * 0.2;
-
-      // نور اضطراری و هشدار
-      const hasPower = state.power > 0;
-      this.emergencyLight.intensity = !hasPower
-        ? 0.05
-        : state.emergencyLight
-        ? 2.2
-        : 0.45;
-
-      const anyDanger = state.threats.some((t) => t.danger >= 70);
-      this.alertLight.intensity = anyDanger ? 1.8 : 0;
-
-      // موقعیت تهدیدها بر اساس میزان خطر (0 تا 100)
-      const tLeft = state.threats.find((t) => t.id === "stalker");
-      const tRight = state.threats.find((t) => t.id === "phantom");
-      const tVent = state.threats.find((t) => t.id === "crawler");
-
-      if (tLeft) {
-        const p = tLeft.danger / 100;
-        this.stalkerMesh.position.x = -5.4 + p * 3.8;
-        this.stalkerMesh.visible = p > 0.12;
+      if (this.canvas) {
+        this.ctx = this.canvas.getContext("2d");
+        this.resize();
+        window.addEventListener("resize", () => this.resize());
+        this.loop();
       }
-      if (tRight) {
-        const p = tRight.danger / 100;
-        this.phantomMesh.position.x = 5.4 - p * 3.8;
-        this.phantomMesh.visible = p > 0.12;
-      }
-      if (tVent) {
-        const p = tVent.danger / 100;
-        this.ventMesh.position.z = -5.2 + p * 3.4;
-        this.ventMesh.visible = p > 0.15;
-      }
-    }
-
-    bindResize() {
-      window.addEventListener("resize", () => this.resize());
     }
 
     resize() {
-      const w = Math.max(1, this.canvas.clientWidth);
-      const h = Math.max(1, this.canvas.clientHeight);
-      this.camera.aspect = w / h;
-      this.camera.updateProjectionMatrix();
-      this.renderer.setSize(w, h, false);
+      if (!this.canvas) {
+        this.canvas = findTargetCanvas();
+        if (!this.canvas) return;
+        this.ctx = this.canvas.getContext("2d");
+      }
+      const parent = this.canvas.parentElement;
+      const w = Math.max(
+        300,
+        this.canvas.clientWidth || (parent ? parent.clientWidth : 800)
+      );
+      const h = Math.max(
+        220,
+        this.canvas.clientHeight || (parent ? parent.clientHeight : 450)
+      );
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      this.canvas.width = Math.floor(w * dpr);
+      this.canvas.height = Math.floor(h * dpr);
+      if (this.ctx) {
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      this.width = w;
+      this.height = h;
     }
 
-    animate() {
-      requestAnimationFrame(() => this.animate());
+    setCameraView(view) {
+      this.state.cameraView = view || "center";
+    }
 
-      const t = performance.now() * 0.002;
-      this.stalkerMesh.rotation.y = t * 1.4;
-      this.phantomMesh.rotation.y = -t * 1.6;
-      this.ventMesh.rotation.z = t * 1.8;
+    syncState(nextState) {
+      if (!nextState) return;
+      this.state = {
+        ...this.state,
+        ...nextState,
+        threats: Array.isArray(nextState.threats)
+          ? nextState.threats
+          : this.state.threats
+      };
+    }
 
-      this.camera.position.x += (this.targetCam.pos[0] - this.camera.position.x) * 0.08;
-      this.camera.position.y += (this.targetCam.pos[1] - this.camera.position.y) * 0.08;
-      this.camera.position.z += (this.targetCam.pos[2] - this.camera.position.z) * 0.08;
+    drawScene() {
+      if (!this.canvas) {
+        this.resize();
+      }
+      if (!this.ctx || !this.width || !this.height) return;
 
-      const desiredLook = new THREE.Vector3(...this.targetCam.look);
-      this.currentLook.lerp(desiredLook, 0.08);
-      this.camera.lookAt(this.currentLook);
+      const ctx = this.ctx;
+      const w = this.width;
+      const h = this.height;
+      this.pulse += 0.04;
 
-      this.renderer.render(this.scene, this.camera);
+      // پس‌زمینه اتاق فرمان پناهگاه
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+      bgGrad.addColorStop(0, "#0b1220");
+      bgGrad.addColorStop(0.55, "#090d16");
+      bgGrad.addColorStop(1, "#05070c");
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // شبکه کف و سقف سه‌بعدی شبیه‌سازی‌شده
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.08)";
+      ctx.lineWidth = 1;
+      const horizonY = h * 0.44;
+      const centerX = w * 0.5;
+
+      for (let i = -6; i <= 6; i++) {
+        ctx.beginPath();
+        ctx.moveTo(centerX + i * 28, horizonY);
+        ctx.lineTo(centerX + i * (w * 0.14), h);
+        ctx.stroke();
+      }
+
+      // اتاق مرکزی و دیوارها
+      const roomW = Math.min(w * 0.52, 460);
+      const roomH = Math.min(h * 0.46, 240);
+      const roomX = centerX - roomW / 2;
+      const roomY = horizonY - roomH * 0.45;
+
+      const lightBright = this.state.power > 0 && this.state.emergencyLight;
+      ctx.fillStyle = lightBright
+        ? "rgba(30, 41, 59, 0.72)"
+        : "rgba(15, 23, 42, 0.65)";
+      ctx.strokeStyle = lightBright
+        ? "rgba(245, 158, 11, 0.45)"
+        : "rgba(148, 163, 184, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.fillRect(roomX, roomY, roomW, roomH);
+      ctx.strokeRect(roomX, roomY, roomW, roomH);
+
+      // در چپ و در راست
+      const leftClosed = Boolean(this.state.leftDoorClosed);
+      const rightClosed = Boolean(this.state.rightDoorClosed);
+      const doorW = Math.max(22, w * 0.032);
+      const doorH = roomH * 0.78;
+      const doorY = roomY + (roomH - doorH) / 2;
+
+      // در چپ
+      ctx.fillStyle = leftClosed ? "#ef4444" : "#22c55e";
+      ctx.fillRect(roomX - doorW - 10, doorY, doorW, doorH);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "12px Tahoma, sans-serif";
+      ctx.fillText(
+        leftClosed ? "در چپ: بسته" : "در چپ: باز",
+        roomX - doorW - 58,
+        doorY - 8
+      );
+
+      // در راست
+      ctx.fillStyle = rightClosed ? "#ef4444" : "#22c55e";
+      ctx.fillRect(roomX + roomW + 10, doorY, doorW, doorH);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillText(
+        rightClosed ? "در راست: بسته" : "در راست: باز",
+        roomX + roomW - 6,
+        doorY - 8
+      );
+
+      // نمایش نشانگر تهدیدها داخل صحنه
+      const threats = this.state.threats || [];
+      threats.forEach((t, idx) => {
+        const danger = Number(t.danger || 0);
+        const alpha = Math.max(0.2, Math.min(1, danger / 100));
+        const glow = 8 + Math.sin(this.pulse + idx) * 3;
+        const tx =
+          idx === 0
+            ? roomX + 55 + (danger / 100) * 60
+            : idx === 1
+            ? roomX + roomW - 55 - (danger / 100) * 60
+            : centerX;
+        const ty = idx === 2 ? roomY + 34 : roomY + roomH * 0.62;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.arc(tx, ty, glow, 0, Math.PI * 2);
+        ctx.fillStyle = danger >= 70 ? "#ef4444" : "#f59e0b";
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // برچسب زاویه دید و انرژی در پایین تصویر
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "13px Tahoma, sans-serif";
+      ctx.fillText(
+        `نمای فعال: ${this.state.cameraView || "center"} | انرژی: ${Math.round(
+          this.state.power ?? 100
+        )}%`,
+        18,
+        h - 16
+      );
+    }
+
+    loop() {
+      this.drawScene();
+      requestAnimationFrame(() => this.loop());
     }
   }
 
   window.ShelterScene = ShelterScene;
+  if (!window.__shelterSceneInstance) {
+    window.__shelterSceneInstance = new ShelterScene(findTargetCanvas());
+  }
 })();
